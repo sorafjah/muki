@@ -124,6 +124,12 @@ button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .marks{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .marks span{width:52px;height:52px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:24px;font-weight:700;background:var(--bg);line-height:1.1}
 .marks span small{font-size:12px;color:var(--muted);font-weight:400}
+.tgl[hidden]{display:none}
+#tHR{border-color:#1270b8;color:#1270b8}#tHR[aria-pressed="true"]{background:#1270b8;color:#fff}
+#tHL{border-color:#d0620a;color:#d0620a}#tHL[aria-pressed="true"]{background:#d0620a;color:#fff}
+.cR{color:#1270b8}.cL{color:#d0620a}.nw{white-space:nowrap}
+#modeG{display:grid;grid-template-columns:1fr 1fr}
+#modeG button:nth-child(3){border-left:0}#modeG button:nth-child(n+3){border-top:2px solid var(--accent)}
 .marks .o{color:var(--here)}.marks .x{color:var(--accent)}
 </style>
 
@@ -147,7 +153,7 @@ button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
     <div class="card setup">
       <h2 class="f">{問題|もんだい}を えらぼう</h2>
       <div class="seg"><span class="lab f">モード</span><div class="grp" id="modeG">
-        <button data-v="A" class="f">A {予測|よそく}</button><button data-v="B" class="f">B {組|く}み{立|た}て</button><button data-v="C" class="f">C {方角|ほうがく}</button></div></div>
+        <button data-v="A" class="f">A {予測|よそく}</button><button data-v="B" class="f">B {組|く}み{立|た}て</button><button data-v="C" class="f">C {方角|ほうがく}</button><button data-v="D" class="f">D {道順|みちじゅん}</button></div></div>
       <div class="seg"><span class="lab f">レベル</span><div class="grp" id="lvG">
         <button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
       <p class="lvdesc" id="lvdesc"></p>
@@ -173,6 +179,8 @@ button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
         <div class="tgls">
           <button class="tgl" id="tView" aria-pressed="true">3D</button>
           <button class="tgl f" id="tHint" aria-pressed="false">{左右|さゆう}</button>
+          <button class="tgl f" id="tHR" aria-pressed="false" hidden>{右手|みぎて}</button>
+          <button class="tgl f" id="tHL" aria-pressed="false" hidden>{左手|ひだりて}</button>
           <button class="tgl f" id="tLab" aria-pressed="true">{東西南北|とうざいなんぼく}</button>
         </div>
         <svg class="nsym" viewBox="-12 0 84 84" aria-label="方位記号（北）"><text x="30" y="11" text-anchor="middle" font-size="10" fill="var(--muted)">きた</text><text x="30" y="30" text-anchor="middle" font-size="18" font-weight="700" fill="var(--ink)">北</text><path d="M31 35 L17 58 L46 58" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><line x1="31" y1="35" x2="31" y2="80" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><line x1="18" y1="68" x2="44" y2="68" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/></svg>
@@ -198,9 +206,9 @@ const ri=n=>Math.floor(Math.random()*n), pick=a=>a[ri(a.length)];
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const sleep=ms=>new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion: reduce)').matches?Math.min(ms,150):ms));
 
-const S={num:4,qi:0,res:[],mode:'A',level:1,labels:true,view:'3D',hint:false,snd:true,score:0,total:0,q:null,busy:false,done:false,prog:[],tries:0};
-try{const s=JSON.parse(localStorage.getItem('hougaku-navi')||'{}');Object.assign(S,{snd:s.snd!==false,hint:!!s.hint,mode:['A','B','C'].includes(s.mode)?s.mode:'A',level:s.level||1,labels:s.labels!==false,view:s.view==='2D'?'2D':'3D'})}catch(e){}
-const save=()=>{try{localStorage.setItem('hougaku-navi',JSON.stringify({snd:S.snd,hint:S.hint,mode:S.mode,level:S.level,labels:S.labels,view:S.view}))}catch(e){}};
+const S={num:4,qi:0,res:[],mode:'A',level:1,labels:true,view:'3D',hint:false,hR:false,hL:false,snd:true,score:0,total:0,q:null,busy:false,done:false,prog:[],tries:0};
+try{const s=JSON.parse(localStorage.getItem('hougaku-navi')||'{}');Object.assign(S,{snd:s.snd!==false,hint:!!s.hint,mode:['A','B','C','D'].includes(s.mode)?s.mode:'A',hR:!!s.hR,hL:!!s.hL,level:s.level||1,labels:s.labels!==false,view:s.view==='2D'?'2D':'3D'})}catch(e){}
+const save=()=>{try{localStorage.setItem('hougaku-navi',JSON.stringify({snd:S.snd,hint:S.hint,hR:S.hR,hL:S.hL,mode:S.mode,level:S.level,labels:S.labels,view:S.view}))}catch(e){}};
 
 const key=(x,y)=>x+','+y;
 function sim(prog,x,y,d,n,obs){
@@ -273,7 +281,7 @@ function genB(lv){
 const stage=document.getElementById('stage');
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim()||'#888';
 const H=Math.PI/2;
-let R3,scene,cam,cam3,cam2,boardG,labelsG,trailG,me,parts;
+let R3,scene,cam,cam3,cam2,boardG,labelsG,trailG,sideG,me,parts;
 const T={from:null,to:null,t0:0,dur:450,shake:0,walk:0};
 const wx=(x)=>x-(S.q.n-1)/2, wz=(y)=>y-(S.q.n-1)/2;
 
@@ -364,9 +372,10 @@ const handR=new THREE.MeshLambertMaterial({color:'#f2c9a0'}),handL=new THREE.Mes
 function buildHint(){}
 function proj(v){const p=v.clone().project(cam),w=R3.domElement.clientWidth,h=R3.domElement.clientHeight;return{x:(p.x+1)/2*w,y:(1-p.y)/2*h};}
 function updHint(){
-  const show=S.hint&&me.visible;hR.hidden=hL.hidden=!show;
-  handR.color.set(show?'#1270b8':'#f2c9a0');handL.color.set(show?'#d0620a':'#f2c9a0');
-  if(!show)return;
+  const dm=S.q&&S.q.type==='D',sr=(dm?S.hR:S.hint)&&me.visible,sl=(dm?S.hL:S.hint)&&me.visible;
+  hR.hidden=!sr;hL.hidden=!sl;
+  handR.color.set(sr?'#1270b8':'#f2c9a0');handL.color.set(sl?'#d0620a':'#f2c9a0');
+  if(!sr&&!sl)return;
   const sc=me.scale.x,r=me.rotation.y,rx=Math.cos(r),rz=-Math.sin(r);
   const base=me.position.clone(),mid=base.clone().add(new THREE.Vector3(0,0.55*sc,0));
   const C=proj(mid),top=proj(base.clone().add(new THREE.Vector3(0,1.15*sc,0))),bot=proj(base);
@@ -444,7 +453,7 @@ function drawMap(){
     const s=sprite(m.l,null,css('--mark'),0.75);s.position.set(wx(m.x),S.view==='2D'?2:1.05,wz(m.y)+(S.view==='2D'?-0.34:0));boardG.add(s);
   }
   if(q.blds){const is2=S.view==='2D';
-    if(S.done){const A=q.from,Bb=q.to;
+    if(S.done&&q.from){const A=q.from,Bb=q.to;
       const ringA=new THREE.Mesh(new THREE.RingGeometry(0.4,0.5,32),new THREE.MeshBasicMaterial({color:'#1688d4'}));ringA.rotation.x=-H;ringA.position.set(wx(A.x),0.04,wz(A.y));ringA.scale.setScalar(1.05);boardG.add(ringA);
       const ringB=new THREE.Mesh(new THREE.RingGeometry(0.4,0.5,32),new THREE.MeshBasicMaterial({color:'#7b5be0'}));ringB.rotation.x=-H;ringB.position.set(wx(Bb.x),0.04,wz(Bb.y));ringB.scale.setScalar(1.05);boardG.add(ringB);
       const x0=wx(A.x),z0=wz(A.y),x1=wx(Bb.x),z1=wz(Bb.y),L=Math.hypot(x1-x0,z1-z0),ang=Math.atan2(x1-x0,z1-z0);
@@ -454,6 +463,17 @@ function drawMap(){
       const hs=new THREE.Shape();hs.moveTo(-0.3,0);hs.lineTo(0.3,0);hs.lineTo(0,0.45);hs.closePath();
       const head=new THREE.Mesh(new THREE.ShapeGeometry(hs),am);head.renderOrder=6;head.rotation.x=H;head.position.z=0.2+sl-0.02;g.add(head);
       boardG.add(g);}
+  }
+  if(q.route){const rm=new THREE.MeshBasicMaterial({color:'#7b5be0',transparent:true,opacity:.9}),rt=q.route,w=0.16;
+    for(let i=1;i<rt.length;i++){const [a,b]=rt[i-1],[c,d]=rt[i];
+      const sg=new THREE.Mesh(new THREE.BoxGeometry(c!==a?1+w:w,0.012,d!==b?1+w:w),rm);sg.position.set((wx(a)+wx(c))/2,0.04,(wz(b)+wz(d))/2);boardG.add(sg);}
+    const st=new THREE.Mesh(new THREE.CircleGeometry(0.2,24),rm);st.rotation.x=-H;st.position.set(wx(rt[0][0]),0.045,wz(rt[0][1]));boardG.add(st);
+    const [ea,eb]=rt[rt.length-2],[ec,ed]=rt[rt.length-1],hg=new THREE.Group();
+    hg.position.set(wx(ec),0.045,wz(ed));hg.rotation.y=Math.atan2(-(ec-ea),-(ed-eb));
+    const hs=new THREE.Shape();hs.moveTo(-0.27,0);hs.lineTo(0.27,0);hs.lineTo(0,0.42);hs.closePath();
+    const hd=new THREE.Mesh(new THREE.ShapeGeometry(hs),rm);hd.rotation.x=-H;hd.position.z=-0.05;hg.add(hd);boardG.add(hg);
+    if(S.done){const A=q.blds[q.ans];const ring=new THREE.Mesh(new THREE.RingGeometry(0.46,0.56,32),new THREE.MeshBasicMaterial({color:css('--ok')}));
+      ring.rotation.x=-H;ring.position.set(wx(A.x),0.05,wz(A.y));boardG.add(ring);}
   }
   if(q.land&&(q.showLand||S.done)){const L=q.land;
     const disc=new THREE.Mesh(new THREE.RingGeometry(0.3,0.42,32),new THREE.MeshBasicMaterial({color:css('--mark')}));
@@ -469,7 +489,14 @@ function drawMap(){
     const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));sp.scale.set(1.1,0.55,1);sp.renderOrder=5;sp.position.set(x,0.35,z);labelsG.add(sp);});}
   labelsG.visible=S.labels;
   scene.add(boardG);scene.add(labelsG);
-  clearG(trailG);trailG=null;aimCam();placeMe(true);
+  clearG(trailG);trailG=null;aimCam();placeMe(true);drawSide();
+}
+function drawSide(){
+  clearG(sideG);sideG=null;const q=S.q;if(!q||!q.route)return;sideG=new THREE.Group();
+  for(const [arr,on,col] of [[q.R,S.hR||(S.done&&q.side==='R'),'#2b8fe0'],[q.L,S.hL||(S.done&&q.side==='L'),'#f0892a']]){if(!on)continue;
+    const m=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.55});
+    for(const k of arr){const [x,y]=k.split(',').map(Number);const pl=new THREE.Mesh(new THREE.PlaneGeometry(1.02,1.02),m);pl.rotation.x=-H;pl.position.set(wx(x),0.026,wz(y));sideG.add(pl);}}
+  scene.add(sideG);
 }
 function placeMe(instant){
   if(!me||!S.q)return;
@@ -660,6 +687,69 @@ async function answerC(b){
   updScore();S.busy=false;
 }
 
+/* ---- D 道順 ---- */
+function genD(lv){
+  const n=6,nt=lv-1;
+  for(let g=0;g<5000;g++){
+    let x=ri(n),y=ri(n),d=ri(4);const sx=x,sy=y,sd=d;
+    const lens=nt===0?[3+ri(3)]:nt===1?[2+ri(2),2+ri(2)]:[2+ri(2),2+ri(2),2+ri(2)];
+    const turns=Array.from({length:nt},()=>pick(['R','L']));
+    const cells=[[x,y]],dirAt=[d],prog=[];let ok=true;
+    for(let si=0;si<lens.length&&ok;si++){
+      if(si>0){const t=turns[si-1];d=t==='R'?(d+1)%4:(d+3)%4;prog.push(t);dirAt[cells.length-1]=null;}
+      for(let k=0;k<lens[si];k++){x+=DX[d];y+=DY[d];
+        if(x<0||y<0||x>=n||y>=n||cells.some(c=>c[0]===x&&c[1]===y)){ok=false;break;}
+        cells.push([x,y]);dirAt.push(d);prog.push('F');}
+    }
+    if(!ok)continue;
+    let touch=false;
+    for(let i=0;i<cells.length;i++)for(let j=i+2;j<cells.length;j++)if(Math.abs(cells[i][0]-cells[j][0])+Math.abs(cells[i][1]-cells[j][1])<=1)touch=true;
+    if(touch)continue;
+    const onR=new Set(cells.map(c=>key(c[0],c[1]))),Rs=new Set(),Ls=new Set(),bad=new Set(),adj=new Set();
+    cells.forEach((c,i)=>{for(let k=0;k<4;k++){const a=c[0]+DX[k],b=c[1]+DY[k];if(a<0||b<0||a>=n||b>=n)continue;
+      const kk=key(a,b);if(onR.has(kk))continue;adj.add(kk);const dd=dirAt[i];
+      if(dd==null){bad.add(kk);continue;}
+      if(k===(dd+1)%4)Rs.add(kk);else if(k===(dd+3)%4)Ls.add(kk);else bad.add(kk);}});
+    const Ronly=[...Rs].filter(k=>!Ls.has(k)&&!bad.has(k)),Lonly=[...Ls].filter(k=>!Rs.has(k)&&!bad.has(k));
+    const far=[];for(let yy=0;yy<n;yy++)for(let xx=0;xx<n;xx++){const kk=key(xx,yy);if(!onR.has(kk)&&!adj.has(kk))far.push(kk);}
+    const side=pick(['R','L']),A=side==='R'?Ronly:Lonly,O=side==='R'?Lonly:Ronly,ko=lv===1?1:2;
+    if(!A.length||O.length<ko||far.length<3-ko)continue;
+    const picks=[[pick(A),side]].concat(shuffle(O.slice()).slice(0,ko).map(k=>[k,side==='R'?'L':'R']),shuffle(far.slice()).slice(0,3-ko).map(k=>[k,'far']));
+    const names=shuffle(LANDS.slice()).slice(0,4);
+    const blds=picks.map(([k,w],i)=>{const [bx,by]=k.split(',').map(Number);return{x:bx,y:by,name:names[i][0],kana:names[i][1],where:w,ok:i===0};});
+    shuffle(blds);
+    return{type:'D',lv,n,x:sx,y:sy,d:sd,route:cells,prog,blds,obs:new Set(blds.map(b=>key(b.x,b.y))),side,ans:blds.findIndex(b=>b.ok),R:[...Rs].filter(k=>!bad.has(k)),L:[...Ls].filter(k=>!bad.has(k))};
+  }
+}
+const SIDE={R:'{右|みぎ}がわ',L:'{左|ひだり}がわ'};
+function renderD(){
+  const q=S.q;
+  let h=`<p class="q">${F('{人|ひと}が {線|せん}の とおりに {歩|ある}きます。')}</p>`;
+  h+=`<p class="q">${F('{歩|ある}いているとき、')}<span class="nw"><b class="${q.side==='R'?'cR':'cL'}">${F(SIDE[q.side])}</b>${F('に')}</span> ${F('あったのは どれ？')}</p>`;
+  h+=`<div class="choices">${q.blds.map((b,i)=>`<button class="ans" data-a="${i}">${F(`{${b.name}|${b.kana}}`)}</button>`).join('')}</div>`;
+  h+=`<p class="fb" id="fb" aria-live="polite"></p><p class="why" id="why"></p><div class="acts"><button class="btn" id="walk">${F('{歩|ある}いてみる')}</button><button class="btn main" id="next" hidden>${F('つぎへ')}</button></div>`;
+  P.innerHTML=h;
+  P.querySelectorAll('.ans').forEach(b=>b.onclick=()=>answerD(b));
+  document.getElementById('walk').onclick=walkD;
+  document.getElementById('next').onclick=nextQ;
+}
+async function walkD(){if(S.busy)return;S.busy=true;resetMe();await sleep(250);await run(S.q.prog,'.none');S.busy=false;}
+async function answerD(b){
+  if(S.busy||S.done)return;S.done=true;
+  const q=S.q,a=+b.dataset.a,ok=a===q.ans,A=q.blds[q.ans],pk=q.blds[a];
+  P.querySelectorAll('.ans').forEach(x=>{x.disabled=true;if(+x.dataset.a===q.ans)x.classList.add('right')});b.classList.add('pick');
+  drawMap();S.total++;if(ok)S.score++;record(ok);fx(ok);updScore();
+  const fb=document.getElementById('fb');fb.className='fb '+(ok?'ok':'ng');
+  const nm=B=>F(`{${B.name}|${B.kana}}`);
+  fb.innerHTML=ok?F('せいかい！'):F('こたえは ')+nm(A)+F(' でした');
+  let why=nm(A)+F('は ')+F(SIDE[q.side])+F(' でした。');
+  if(!ok)why+=`<br>${nm(pk)}${F('は ')}${pk.where==='far'?F('{線|せん}から はなれています。'):F(SIDE[pk.where])+F(' です。')}`;
+  document.getElementById('why').innerHTML=why;
+  document.getElementById('next').hidden=false;
+  document.getElementById('walk').innerHTML=F('もういちど {歩|ある}く');
+  await walkD();
+}
+
 let AC=null;
 function tone(f,t0,d,type='sine',g=0.18){const o=AC.createOscillator(),v=AC.createGain();o.type=type;o.frequency.value=f;
   v.gain.setValueAtTime(0,AC.currentTime+t0);v.gain.linearRampToValueAtTime(g,AC.currentTime+t0+0.02);v.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+t0+d);
@@ -786,17 +876,22 @@ const PAGES=[
    ${NS(477,120,1.3)}
    ${TX(477,205,'「北」の しるし',16)}
    </svg>`,c:'{地図|ちず}の{上|うえ}を「<b>{北|きた}</b>」にした{場合|ばあい}、{右|みぎ}が<b>{東|ひがし}</b>、{下|した}が<b>{南|みなみ}</b>、{左|ひだり}が<b>{西|にし}</b>です。'},
- {t:'3つの あそびかた',svg:`<svg class="fig" viewBox="0 0 560 330" role="img" aria-label="3つのモードの図">
-   ${TX(14,24,'A 予測',18,'var(--accent)',700,'start')}
-   ${CARD(110,4,'右を向く')}${TX(222,30,'→',20)}${CARD(240,4,'前へ進む')}${TX(352,30,'→',20)}${person(430,26,0,.55)}${TX(500,32,'どこ？',16)}
-   ${TX(14,114,'B 組み立て',18,'var(--accent)',700,'start')}
-   ${CARD(130,94,'前へ進む')}${TX(242,120,'+',20)}${CARD(260,94,'左を向く')}${TX(372,120,'+',20)}${TX(410,120,'…',20)}
-   <line x1="448" y1="100" x2="448" y2="140" stroke="#555" stroke-width="3"/><path d="M450 100 L478 110 L450 120Z" fill="#22a55a"/>${TX(512,124,'旗',16)}
-   ${TX(14,230,'C 方角',18,'var(--accent)',700,'start')}
-   ${BLD(120,190,'駅')}${AR(190,222,300,222,'#e8463a',5)}${BLD(310,190,'店')}${TX(430,214,'駅から見て',16,INK,700,'start')}${TX(430,238,'店は？',16,INK,700,'start')}
-   <rect x="14" y="282" width="532" height="40" rx="10" fill="var(--bg)"/>
-   ${TX(280,308,'カードを ならべたり、方角を えらんだり して こたえます',15,'var(--muted)',400)}
-   </svg>`,c:'<b>A</b> カードの とおりに{動|うご}くと？<br><b>B</b> {旗|はた}に{着|つ}く カードを ならべる<br><b>C</b> 「〇〇から{見|み}て △△は どの{方角|ほうがく}？」'},
+ {t:'4つの あそびかた',svg:`<svg class="fig" viewBox="0 0 560 312" role="img" aria-label="4つのモードの図">
+   ${TX(14,40,'A 予測',18,'var(--accent)',700,'start')}
+   ${CARD(140,14,'右を向く')}${TX(252,40,'→',20)}${CARD(270,14,'前へ進む')}${TX(382,40,'→',20)}${person(440,34,0,.55)}${TX(505,42,'どこ？',16)}
+   ${TX(14,116,'B 組み立て',18,'var(--accent)',700,'start')}
+   ${CARD(140,90,'前へ進む')}${TX(252,116,'+',20)}${CARD(270,90,'左を向く')}${TX(382,116,'+',20)}${TX(412,116,'…',20)}
+   <line x1="448" y1="96" x2="448" y2="136" stroke="#555" stroke-width="3"/><path d="M450 96 L478 106 L450 116Z" fill="#22a55a"/>${TX(512,120,'旗',16)}
+   ${TX(14,192,'C 方角',18,'var(--accent)',700,'start')}
+   <rect x="140" y="168" width="44" height="44" rx="5" fill="#fff1d6" stroke="#f28a46" stroke-width="4"/>${TX(162,197,'駅',18)}
+   ${AR(190,190,290,190,'#e8463a',5)}
+   <rect x="296" y="168" width="44" height="44" rx="5" fill="#fff1d6" stroke="#f28a46" stroke-width="4"/>${TX(318,197,'店',18)}
+   ${TX(360,186,'駅から見て',16,INK,700,'start')}${TX(360,208,'店は どの方角？',16,INK,700,'start')}
+   ${TX(14,270,'D 道順',18,'var(--accent)',700,'start')}
+   <path d="M160 296 L160 258 L270 258" fill="none" stroke="#7b5be0" stroke-width="6" stroke-linejoin="round"/><path d="M270 248 L290 258 L270 268Z" fill="#7b5be0"/>
+   <rect x="196" y="270" width="36" height="36" rx="5" fill="#fff1d6" stroke="#f28a46" stroke-width="4"/>${TX(214,295,'銀',16)}
+   ${TX(320,264,'右がわに',16,'#1270b8',700,'start')}${TX(320,288,'あったのは どれ？',16,INK,700,'start')}
+   </svg>`,c:'<b>A</b> カードの とおりに{動|うご}くと？<br><b>B</b> {旗|はた}に{着|つ}く カードを ならべる<br><b>C</b> 「〇〇から{見|み}て △△は どの{方角|ほうがく}？」<br><b>D</b> {線|せん}の とおりに {歩|ある}くと、{右|みぎ}がわ・{左|ひだり}がわに あったのは？'},
  {t:'{地図|ちず}の{下|した}の ボタン',svg:`<svg class="fig" viewBox="0 0 560 250" role="img" aria-label="地図の下のボタン">
    <rect x="120" y="14" width="320" height="120" rx="10" fill="#e3f4ff"/>
    ${person(280,76,0,1.05)}
@@ -807,7 +902,7 @@ const PAGES=[
    <rect x="218" y="150" width="96" height="34" rx="17" fill="#fff" stroke="var(--accent)" stroke-width="2.5"/>${TX(266,172,'左右',15,'var(--accent)')}
    <rect x="326" y="150" width="124" height="34" rx="17" fill="var(--accent)"/>${TX(388,172,'東西南北',15,'#fff')}
    ${AR(158,236,158,190,'var(--muted)',3)}${AR(266,236,266,190,'var(--muted)',3)}${AR(388,236,388,190,'var(--muted)',3)}
-   </svg>`,c:'<b>{表示|ひょうじ}</b> 3Dと2Dを きりかえ<br><b>{左右|さゆう}</b> {人|ひと}の{右|みぎ}・{左|ひだり}に ヒントを だす<br><b>{東西南北|とうざいなんぼく}</b> {文字|もじ}を だす・けす'},
+   </svg>`,c:'<b>{表示|ひょうじ}</b> 3Dと2Dを きりかえ<br><b>{左右|さゆう}</b> {人|ひと}の{右|みぎ}・{左|ひだり}に ヒントを だす<br><b>{東西南北|とうざいなんぼく}</b> {文字|もじ}を だす・けす<br>(Dのとき)<b>{右手|みぎて}・{左手|ひだりて}</b> {道|みち}の {右|みぎ}がわ・{左|ひだり}がわに {色|いろ}が つく'},
 ];
 let ip=0;
 function renderIntro(){
@@ -830,22 +925,24 @@ function showResult(){
 }
 const LVD={A:['1かい まわって、{向|む}く{方角|ほうがく}を {答|こた}える','{進|すす}む・まわるを まぜて、{向|む}く{方角|ほうがく}を {答|こた}える','{着|つ}く{場所|ばしょ}を ア・イ・ウから えらぶ'],
   B:['{北|きた}{向|む}きから スタート。1かい まがる','{向|む}きが いろいろ。2かい いじょう まがる','たてものを よけて{進|すす}む'],
-  C:['4つの{方角|ほうがく}(東西南北)','8つの{方角|ほうがく}(北東・南西など)','{行|い}きたい{方角|ほうがく}へ、{右|みぎ}・{左|ひだり}どちらを{向|む}くか']};
+  C:['4つの{方角|ほうがく}(東西南北)','8つの{方角|ほうがく}(北東・南西など)','{行|い}きたい{方角|ほうがく}へ、{右|みぎ}・{左|ひだり}どちらを{向|む}くか'],
+  D:['まっすぐ {歩|ある}いて、{右|みぎ}がわ・{左|ひだり}がわに あったものを {答|こた}える','1かい まがる {道|みち}','2かい まがる {道|みち}']};
 function syncCtrls(){
   const pr=(sel,f)=>document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',f(b.dataset.v)));
   pr('#modeG button',v=>v===S.mode);pr('#lvG button',v=>+v===S.level);pr('#numG button',v=>+v===S.num);pr('#sndG button',v=>(v==='on')===S.snd);
   document.getElementById('lvdesc').innerHTML=F(`レベル${S.level}：`+LVD[S.mode][S.level-1]);
   const tv=document.getElementById('tView');tv.innerHTML=F('{表示|ひょうじ} ')+S.view;tv.setAttribute('aria-pressed','true');
-  document.getElementById('tHint').setAttribute('aria-pressed',S.hint);
+  const th=document.getElementById('tHint');th.setAttribute('aria-pressed',S.hint);th.hidden=S.mode==='D';
+  for(const [id,v] of [['tHR',S.hR],['tHL',S.hL]]){const e=document.getElementById(id);e.setAttribute('aria-pressed',v);e.hidden=S.mode!=='D';}
   document.getElementById('tLab').setAttribute('aria-pressed',S.labels);
 }
 function newQ(){
   clearFx();
-  S.q=S.mode==='A'?genA(S.level):S.mode==='B'?genB(S.level):genC(S.level);
+  S.q=S.mode==='A'?genA(S.level):S.mode==='B'?genB(S.level):S.mode==='C'?genC(S.level):genD(S.level);
   S.done=false;S.prog=[];S.tries=0;
   S.px=S.q.x;S.py=S.q.y;S.pd=S.q.d;S.ang=S.q.d*90;S.trail=[[S.q.x,S.q.y]];
   if(me)me.visible=!(S.q.kind==='from');
-  drawMap();S.mode==='A'?renderA():S.mode==='B'?renderB():renderC();
+  drawMap();S.mode==='A'?renderA():S.mode==='B'?renderB():S.mode==='C'?renderC():renderD();
 }
 const seg=(id,f)=>document.getElementById(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;f(b.dataset.v);save();syncCtrls();};
 seg('modeG',v=>S.mode=v);seg('lvG',v=>S.level=+v);seg('numG',v=>S.num=+v);seg('sndG',v=>S.snd=v==='on');
@@ -857,12 +954,14 @@ document.getElementById('iskip').onclick=()=>show('start');
 document.getElementById('quit').onclick=()=>{if(S.busy)return;show('start');};
 document.getElementById('tView').onclick=()=>{if(S.busy)return;S.view=S.view==='3D'?'2D':'3D';save();syncCtrls();resize();drawMap();setTrail();};
 document.getElementById('tHint').onclick=()=>{S.hint=!S.hint;save();syncCtrls();};
+document.getElementById('tHR').onclick=()=>{S.hR=!S.hR;save();syncCtrls();drawSide();};
+document.getElementById('tHL').onclick=()=>{S.hL=!S.hL;save();syncCtrls();drawSide();};
 document.getElementById('tLab').onclick=()=>{S.labels=!S.labels;save();syncCtrls();if(labelsG)labelsG.visible=S.labels;};
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
 let lastTouch=0;document.addEventListener('touchend',e=>{const t=Date.now();if(t-lastTouch<350&&!e.target.closest('button'))e.preventDefault();lastTouch=t;},{passive:false});
 init3D();syncCtrls();openIntro();
 if(document.fonts)document.fonts.ready.then(()=>{if(S.q&&!S.busy){drawMap();setTrail();}});
-window.__G={state:S,startGame,nextQ,newQ,sim,bfs,genA,genB,genC,get scene(){return scene}};
+window.__G={state:S,startGame,nextQ,newQ,sim,bfs,genA,genB,genC,genD,get scene(){return scene}};
 })();
 </script>
