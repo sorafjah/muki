@@ -492,7 +492,7 @@ function drawMap(){
   clearG(trailG);trailG=null;aimCam();placeMe(true);drawSide();
 }
 function drawSide(){
-  clearG(sideG);sideG=null;const q=S.q;if(!q||!q.route)return;sideG=new THREE.Group();
+  clearG(sideG);sideG=null;return;const q=S.q;if(!q||!q.route)return;sideG=new THREE.Group();
   for(const [arr,on,col] of [[q.R,S.hR||(S.done&&q.side==='R'),'#2b8fe0'],[q.L,S.hL||(S.done&&q.side==='L'),'#f0892a']]){if(!on)continue;
     const m=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.55});
     for(const k of arr){const [x,y]=k.split(',').map(Number);const pl=new THREE.Mesh(new THREE.PlaneGeometry(1.02,1.02),m);pl.rotation.x=-H;pl.position.set(wx(x),0.026,wz(y));sideG.add(pl);}}
@@ -902,7 +902,7 @@ const PAGES=[
    <rect x="218" y="150" width="96" height="34" rx="17" fill="#fff" stroke="var(--accent)" stroke-width="2.5"/>${TX(266,172,'左右',15,'var(--accent)')}
    <rect x="326" y="150" width="124" height="34" rx="17" fill="var(--accent)"/>${TX(388,172,'東西南北',15,'#fff')}
    ${AR(158,236,158,190,'var(--muted)',3)}${AR(266,236,266,190,'var(--muted)',3)}${AR(388,236,388,190,'var(--muted)',3)}
-   </svg>`,c:'<b>{表示|ひょうじ}</b> 3Dと2Dを きりかえ<br><b>{左右|さゆう}</b> {人|ひと}の{右|みぎ}・{左|ひだり}に ヒントを だす<br><b>{東西南北|とうざいなんぼく}</b> {文字|もじ}を だす・けす<br>(Dのとき)<b>{右手|みぎて}・{左手|ひだりて}</b> {道|みち}の {右|みぎ}がわ・{左|ひだり}がわに {色|いろ}が つく'},
+   </svg>`,c:'<b>{表示|ひょうじ}</b> 3Dと2Dを きりかえ<br><b>{左右|さゆう}</b> {人|ひと}の{右|みぎ}・{左|ひだり}に ヒントを だす<br><b>{東西南北|とうざいなんぼく}</b> {文字|もじ}を だす・けす<br>(Dのとき)<b>{右手|みぎて}・{左手|ひだりて}</b> {人|ひと}の {右|みぎ}・{左|ひだり}に ヒントを だす'},
 ];
 let ip=0;
 function renderIntro(){
