@@ -547,8 +547,8 @@ function applyCard(c){ // 1まい分すすめる。ぶつかったらtrue
   if(nx<0||ny<0||nx>=q.n||ny>=q.n||q.obs.has(key(nx,ny)))return true;
   S.px=nx;S.py=ny;S.trail.push([nx,ny]);return false;
 }
-async function stepCard(list,i,sel){
-  if(S.busy||S.done)return;S.busy=true;
+async function stepCard(list,i,sel,back){
+  if(S.busy||S.done)return;S.busy=true;const tok=S.revTok=(S.revTok||0)+1;
   const q=S.q,els=document.querySelectorAll(sel);
   resetMe();
   for(let k=0;k<i;k++)if(applyCard(list[k]))break;
@@ -559,6 +559,7 @@ async function stepCard(list,i,sel){
   await sleep(bump?450:650);
   els.forEach(e=>e.classList.remove('now'));
   S.busy=false;
+  if(back)setTimeout(()=>{if(S.revTok===tok&&!S.busy&&!S.done)resetMe();},2000);
 }
 function bindAns(fn){
   const chk=document.getElementById('check');
@@ -582,13 +583,13 @@ function renderA(){
   }
   h+=`<p class="fb" id="fb" aria-live="polite"></p><div class="acts">${CHK}<button class="btn" id="replay" hidden>${F('もういちど{見|み}る')}</button><button class="btn main" id="next" hidden>${F('つぎへ')}</button></div>`;
   P.innerHTML=h;
-  P.querySelectorAll('#progA .cmd').forEach((e,i)=>{e.style.cursor='pointer';e.onclick=()=>stepCard(q.prog,i,'#progA .cmd');});
+  P.querySelectorAll('#progA .cmd').forEach((e,i)=>{e.style.cursor='pointer';e.onclick=()=>stepCard(q.prog,i,'#progA .cmd',true);});
   bindAns(answerA);
   document.getElementById('replay').onclick=async()=>{if(S.busy)return;S.busy=true;resetMe();await sleep(300);await run(q.prog,'#progA .cmd');S.busy=false;};
   document.getElementById('next').onclick=nextQ;
 }
 async function answerA(b){
-  if(S.busy||S.done)return;S.busy=true;S.done=true;
+  if(S.busy||S.done)return;S.busy=true;S.done=true;S.revTok=(S.revTok||0)+1;
   const q=S.q,r=sim(q.prog,q.x,q.y,q.d,q.n);
   P.querySelectorAll('.ans').forEach(x=>x.disabled=true);b.classList.add('pick');
   resetMe();await sleep(250);await run(q.prog,'#progA .cmd');
