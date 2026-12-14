@@ -127,6 +127,7 @@ button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .tgl[hidden]{display:none}
 #tHR{border-color:#1270b8;color:#1270b8}#tHR[aria-pressed="true"]{background:#1270b8;color:#fff}
 #tHL{border-color:#d0620a;color:#d0620a}#tHL[aria-pressed="true"]{background:#d0620a;color:#fff}
+.mk{display:none;font-weight:700}.hl .mk{display:inline}
 .cR{color:#1270b8}.cL{color:#d0620a}.nw{white-space:nowrap}
 #modeG{display:grid;grid-template-columns:1fr 1fr}
 #modeG button:nth-child(3){border-left:0}#modeG button:nth-child(n+3){border-top:2px solid var(--accent)}
@@ -475,6 +476,11 @@ function drawMap(){
     if(S.done){const A=q.blds[q.ans];const ring=new THREE.Mesh(new THREE.RingGeometry(0.46,0.56,32),new THREE.MeshBasicMaterial({color:css('--ok')}));
       ring.rotation.x=-H;ring.position.set(wx(A.x),0.05,wz(A.y));boardG.add(ring);}
   }
+  if(q.kind==='from'&&S.hint&&!S.done){const is2=S.view==='2D';
+    for(const [P0,col,sym] of [[q.from,'#1688d4','〇'],[q.to,'#7b5be0','◇']]){
+      const rg=new THREE.Mesh(new THREE.RingGeometry(0.4,0.5,32),new THREE.MeshBasicMaterial({color:col}));rg.rotation.x=-H;rg.position.set(wx(P0.x),0.56,wz(P0.y));boardG.add(rg);
+      const sp=sprite(sym,null,col,0.8);sp.position.set(wx(P0.x),is2?2:1.15,wz(P0.y)+(is2?-0.34:0));boardG.add(sp);}
+  }
   if(q.land&&(q.showLand||S.done)){const L=q.land;
     const disc=new THREE.Mesh(new THREE.RingGeometry(0.3,0.42,32),new THREE.MeshBasicMaterial({color:css('--mark')}));
     disc.rotation.x=-H;disc.position.set(wx(L.x),0.035,wz(L.y));boardG.add(disc);
@@ -538,6 +544,13 @@ async function run(prog,cardSel){
 const P=document.getElementById('panel');
 const cmdHTML=(c,i,tag='span')=>`<${tag} class="cmd" data-i="${i}">${i!=null?`<span class="no">${i+1}</span>`:''}<span>${F(CMD[c].t)}</span></${tag}>`;
 
+function bindAns(fn){
+  const chk=document.getElementById('check');
+  P.querySelectorAll('.ans').forEach(b=>b.onclick=()=>{if(S.busy||S.done)return;
+    P.querySelectorAll('.ans').forEach(x=>x.classList.remove('pick'));b.classList.add('pick');S.sel=b;chk.disabled=false;});
+  chk.onclick=()=>{if(!S.sel||S.busy||S.done)return;chk.hidden=true;fn(S.sel);};
+}
+const CHK=`<button class="btn main" id="check" disabled>${F('こたえあわせ')}</button>`;
 function renderA(){
   const q=S.q;
   let h='';
@@ -550,9 +563,9 @@ function renderA(){
   }else{
     h+=`<div class="row3">${['ア','イ','ウ'].map(l=>`<button class="ans" data-a="${l}">${l}</button>`).join('')}</div>`;
   }
-  h+=`<p class="fb" id="fb" aria-live="polite"></p><div class="acts"><button class="btn" id="replay" hidden>${F('もういちど{見|み}る')}</button><button class="btn main" id="next" hidden>${F('つぎへ')}</button></div>`;
+  h+=`<p class="fb" id="fb" aria-live="polite"></p><div class="acts">${CHK}<button class="btn" id="replay" hidden>${F('もういちど{見|み}る')}</button><button class="btn main" id="next" hidden>${F('つぎへ')}</button></div>`;
   P.innerHTML=h;
-  P.querySelectorAll('.ans').forEach(b=>b.onclick=()=>answerA(b));
+  bindAns(answerA);
   document.getElementById('replay').onclick=async()=>{if(S.busy)return;S.busy=true;resetMe();await sleep(300);await run(q.prog,'#progA .cmd');S.busy=false;};
   document.getElementById('next').onclick=nextQ;
 }
@@ -574,44 +587,70 @@ async function answerA(b){
 
 function renderB(){
   const q=S.q;
-  let h=`<p class="q">${F('{旗|はた}のところまで{行|い}くカードをならべよう')}</p>`;
+  let h=`<p class="q">${F('{旗|はた}のところまで、カードを{押|お}して{動|うご}かそう')}</p>`;
   if(q.lv===1)h+=`<p class="sub">${F('いま ')}${DF(q.d)}${F(' を{向|む}いています')}</p>`;
   h+=`<div class="palette">${['F','R','L'].map(c=>cmdHTML(c,null,'button').replace('class="cmd"',`class="cmd" data-c="${c}"`)).join('')}</div>`;
   h+=`<div class="prog" id="progB"></div><p class="sub" id="cnt"></p>`;
-  h+=`<div class="acts"><button class="btn main" id="go">${F('じっこう')}</button><button class="btn" id="undo">${F('1つもどす')}</button><button class="btn" id="clr">${F('ぜんぶけす')}</button></div>`;
+  h+=`<div class="acts"><button class="btn main" id="go">${F('さいしょから じっこう')}</button><button class="btn" id="undo">${F('1つもどす')}</button><button class="btn" id="clr">${F('ぜんぶけす')}</button></div>`;
   h+=`<p class="fb" id="fb" aria-live="polite"></p><div class="acts"><button class="btn" id="next" hidden>${F('つぎへ')}</button></div>`;
   P.innerHTML=h;
-  P.querySelectorAll('.palette .cmd').forEach(b=>b.onclick=()=>{if(S.busy||S.done)return;if(S.prog.length>=q.max)return;S.prog.push(b.dataset.c);drawProg();});
-  document.getElementById('undo').onclick=()=>{if(S.busy||S.done)return;S.prog.pop();drawProg();};
-  document.getElementById('clr').onclick=()=>{if(S.busy||S.done)return;S.prog=[];drawProg();};
+  P.querySelectorAll('.palette .cmd').forEach(b=>b.onclick=()=>stepB(b.dataset.c));
+  document.getElementById('undo').onclick=()=>{if(S.busy||S.done||!S.prog.length)return;S.miss++;S.prog.pop();drawProg(true);};
+  document.getElementById('clr').onclick=()=>{if(S.busy||S.done||!S.prog.length)return;S.miss++;S.prog=[];drawProg(true);};
   document.getElementById('go').onclick=goB;
   document.getElementById('next').onclick=nextQ;
-  drawProg();
+  drawProg(true);
 }
-function drawProg(){
+function applyProg(){resetMe();const q=S.q;
+  for(let i=0;i<S.prog.length;i++){const c=S.prog[i];
+    if(c==='R'){S.pd=(S.pd+1)%4;S.ang+=90;}else if(c==='L'){S.pd=(S.pd+3)%4;S.ang-=90;}
+    else{const nx=S.px+DX[S.pd],ny=S.py+DY[S.pd];
+      if(nx<0||ny<0||nx>=q.n||ny>=q.n||q.obs.has(key(nx,ny))){S.prog.length=i;break;}
+      S.px=nx;S.py=ny;S.trail.push([nx,ny]);}}
+  placeMe(true);setTrail();drawProgOnly();
+}
+async function stepB(c){
+  if(S.busy||S.done||S.prog.length>=S.q.max)return;
+  const q=S.q,fb=document.getElementById('fb');S.busy=true;
+  if(c==='R'){S.pd=(S.pd+1)%4;S.ang+=90;}
+  else if(c==='L'){S.pd=(S.pd+3)%4;S.ang-=90;}
+  else{const nx=S.px+DX[S.pd],ny=S.py+DY[S.pd];
+    if(nx<0||ny<0||nx>=q.n||ny>=q.n||q.obs.has(key(nx,ny))){
+      bumpMe();S.miss++;fb.className='fb ng';fb.innerHTML=F('ぶつかるよ。ほかの カードを えらぼう');drawProgOnly();await sleep(450);S.busy=false;return;}
+    S.px=nx;S.py=ny;S.trail.push([nx,ny]);setTrail();}
+  S.prog.push(c);fb.textContent='';drawProg(false);
+  placeMe(false);await sleep(550);
+  if(S.px===q.gx&&S.py===q.gy)finishB();
+  S.busy=false;
+}
+function finishB(){
+  const q=S.q,fb=document.getElementById('fb'),ok=S.miss===0;
+  S.done=true;S.total++;if(ok)S.score++;record(ok);fx(true);
+  fb.className='fb ok';
+  fb.innerHTML=F(`ゴール！ カード ${S.prog.length}まい(いちばん{少|すく}ないと ${q.min}まい)`);
+  document.getElementById('go').disabled=true;
+  const nb=document.getElementById('next');nb.classList.add('main');nb.hidden=false;nb.innerHTML=F('つぎへ');updScore();
+}
+function drawProgOnly(){
+  const q=S.q,nx=document.getElementById('next');
+  if(!S.done&&S.miss>=1&&nx){nx.hidden=false;nx.innerHTML=F('あきらめて つぎへ');}
+}
+function drawProg(reset){
+  if(reset&&!S.done)applyProg();
   const q=S.q,el=document.getElementById('progB');
   el.innerHTML=S.prog.length?S.prog.map((c,i)=>cmdHTML(c,i,'button')).join(''):`<span class="empty">${F('ここにカードがならびます')}</span>`;
-  el.querySelectorAll('.cmd').forEach(b=>b.onclick=()=>{if(S.busy||S.done)return;S.prog.splice(+b.dataset.i,1);drawProg();});
+  el.querySelectorAll('.cmd').forEach(b=>b.onclick=()=>{if(S.busy||S.done)return;S.miss++;S.prog.splice(+b.dataset.i,1);drawProg(true);});
   document.getElementById('cnt').innerHTML=F(`カード ${S.prog.length} / ${q.max} まい(カードをタップすると けせます)`);
   document.getElementById('go').disabled=!S.prog.length||S.done;
-  if(!S.done){document.getElementById('fb').textContent='';resetMe();}
+  if(!S.done){if(reset)document.getElementById('fb').textContent='';drawProgOnly();}
 }
 async function goB(){
   if(S.busy||S.done||!S.prog.length)return;S.busy=true;
-  const q=S.q;resetMe();await sleep(250);S.tries++;
+  const q=S.q;resetMe();await sleep(250);
   const r=await run(S.prog,'#progB .cmd');
   const fb=document.getElementById('fb');
-  if(!r.bump&&S.px===q.gx&&S.py===q.gy){
-    S.done=true;S.total++;if(S.tries===1)S.score++;record(S.tries===1);fx(true);
-    fb.className='fb ok';
-    fb.innerHTML=F(`ゴール！ カード ${S.prog.length}まい(いちばん{少|すく}ないと ${q.min}まい)`);
-    document.getElementById('go').disabled=true;
-    const nb=document.getElementById('next');nb.classList.add('main');nb.hidden=false;nb.innerHTML=F('つぎへ');
-    updScore();
-  }else{
-    fx(false);record(false);const nx=document.getElementById('next');nx.hidden=false;nx.innerHTML=F('あきらめて つぎへ');fb.className='fb ng';
-    fb.innerHTML=r.bump?F(`${r.at+1}まいめで ぶつかったよ。なおしてみよう`):F('{旗|はた}に{着|つ}かなかったよ。なおしてみよう');
-  }
+  if(!r.bump&&S.px===q.gx&&S.py===q.gy)finishB();
+  else{fb.className='fb ng';fb.innerHTML=F('まだ {旗|はた}に {着|つ}いていないよ。カードを つづけよう');}
   S.busy=false;
 }
 
@@ -652,7 +691,7 @@ function renderC(){
   let h='';
   if(q.kind==='from'){
     const A=F(`{${q.from.name}|${q.from.kana}}`),B=F(`{${q.to.name}|${q.to.kana}}`);
-    h+=`<p class="q">${A}${F('から{見|み}て、')}${B}${F('は どの{方角|ほうがく}にありますか？')}</p>`;
+    h+=`<p class="q"><span class="mk" style="color:#1688d4">〇</span>${A}${F('から{見|み}て、')}<span class="mk" style="color:#7b5be0">◇</span>${B}${F('は どの{方角|ほうがく}にありますか？')}</p>`;
     if(q.choices)h+=`<div class="choices">${q.choices.map(i=>`<button class="ans" data-a="${i}">${D8F(i)}</button>`).join('')}</div>`;
     else h+=`<div class="cross">${[0,2,4,6].map(i=>`<button class="ans" style="grid-area:${D8AREA[i]}" data-a="${i}">${D8F(i)}</button>`).join('')}<div class="c">${A}</div></div>`;
   }else{
@@ -661,9 +700,9 @@ function renderC(){
     h+=`<p class="q">${L}${F('は ')}${DF(q.t)}${F(' にあります。')}${L}${F('へ{行|い}くには、どちらを{向|む}く？')}</p>`;
     h+=`<div class="cross rel">${[0,1,2,3].map(r=>`<button class="ans" style="grid-area:${['n','e','s','w'][r]}" data-a="${r}">${F(RELBTN[r])}</button>`).join('')}<div class="c">${F('{自分|じぶん}')}</div></div>`;
   }
-  h+=`<p class="fb" id="fb" aria-live="polite"></p><p class="why" id="why"></p><div class="acts"><button class="btn" id="replay" hidden>${F('もういちど{見|み}る')}</button><button class="btn main" id="next" hidden>${F('つぎへ')}</button></div>`;
-  P.innerHTML=h;
-  P.querySelectorAll('.ans').forEach(b=>b.onclick=()=>answerC(b));
+  h+=`<p class="fb" id="fb" aria-live="polite"></p><p class="why" id="why"></p><div class="acts">${CHK}<button class="btn" id="replay" hidden>${F('もういちど{見|み}る')}</button><button class="btn main" id="next" hidden>${F('つぎへ')}</button></div>`;
+  P.innerHTML=h;P.classList.toggle('hl',!!(S.hint&&q.kind==='from'));
+  bindAns(answerC);
   const path=()=>turnsFor(q.d,q.t).concat(Array(q.k).fill('F'));
   const rp=document.getElementById('replay');
   rp.onclick=async()=>{if(S.busy||q.kind!=='turn')return;S.busy=true;resetMe();await sleep(300);await run(path(),'.none');S.busy=false;};
@@ -712,9 +751,9 @@ function genD(lv){
       if(k===(dd+1)%4)Rs.add(kk);else if(k===(dd+3)%4)Ls.add(kk);else bad.add(kk);}});
     const Ronly=[...Rs].filter(k=>!Ls.has(k)&&!bad.has(k)),Lonly=[...Ls].filter(k=>!Rs.has(k)&&!bad.has(k));
     const far=[];for(let yy=0;yy<n;yy++)for(let xx=0;xx<n;xx++){const kk=key(xx,yy);if(!onR.has(kk)&&!adj.has(kk))far.push(kk);}
-    const side=pick(['R','L']),A=side==='R'?Ronly:Lonly,O=side==='R'?Lonly:Ronly,ko=lv===1?1:2;
-    if(!A.length||O.length<ko||far.length<3-ko)continue;
-    const picks=[[pick(A),side]].concat(shuffle(O.slice()).slice(0,ko).map(k=>[k,side==='R'?'L':'R']),shuffle(far.slice()).slice(0,3-ko).map(k=>[k,'far']));
+    const side=pick(['R','L']),A=side==='R'?Ronly:Lonly,O=side==='R'?Lonly:Ronly,ko=3;
+    if(!A.length||O.length<ko)continue;
+    const picks=[[pick(A),side]].concat(shuffle(O.slice()).slice(0,ko).map(k=>[k,side==='R'?'L':'R']));
     const names=shuffle(LANDS.slice()).slice(0,4);
     const blds=picks.map(([k,w],i)=>{const [bx,by]=k.split(',').map(Number);return{x:bx,y:by,name:names[i][0],kana:names[i][1],where:w,ok:i===0};});
     shuffle(blds);
@@ -727,9 +766,9 @@ function renderD(){
   let h=`<p class="q">${F('{人|ひと}が {線|せん}の とおりに {歩|ある}きます。')}</p>`;
   h+=`<p class="q">${F('{歩|ある}いているとき、')}<span class="nw"><b class="${q.side==='R'?'cR':'cL'}">${F(SIDE[q.side])}</b>${F('に')}</span> ${F('あったのは どれ？')}</p>`;
   h+=`<div class="choices">${q.blds.map((b,i)=>`<button class="ans" data-a="${i}">${F(`{${b.name}|${b.kana}}`)}</button>`).join('')}</div>`;
-  h+=`<p class="fb" id="fb" aria-live="polite"></p><p class="why" id="why"></p><div class="acts"><button class="btn" id="walk">${F('{歩|ある}いてみる')}</button><button class="btn main" id="next" hidden>${F('つぎへ')}</button></div>`;
+  h+=`<p class="fb" id="fb" aria-live="polite"></p><p class="why" id="why"></p><div class="acts">${CHK}<button class="btn" id="walk">${F('{歩|ある}いてみる')}</button><button class="btn main" id="next" hidden>${F('つぎへ')}</button></div>`;
   P.innerHTML=h;
-  P.querySelectorAll('.ans').forEach(b=>b.onclick=()=>answerD(b));
+  bindAns(answerD);
   document.getElementById('walk').onclick=walkD;
   document.getElementById('next').onclick=nextQ;
 }
@@ -902,7 +941,7 @@ const PAGES=[
    <rect x="218" y="150" width="96" height="34" rx="17" fill="#fff" stroke="var(--accent)" stroke-width="2.5"/>${TX(266,172,'左右',15,'var(--accent)')}
    <rect x="326" y="150" width="124" height="34" rx="17" fill="var(--accent)"/>${TX(388,172,'東西南北',15,'#fff')}
    ${AR(158,236,158,190,'var(--muted)',3)}${AR(266,236,266,190,'var(--muted)',3)}${AR(388,236,388,190,'var(--muted)',3)}
-   </svg>`,c:'<b>{表示|ひょうじ}</b> 3Dと2Dを きりかえ<br><b>{左右|さゆう}</b> {人|ひと}の{右|みぎ}・{左|ひだり}に ヒントを だす<br><b>{東西南北|とうざいなんぼく}</b> {文字|もじ}を だす・けす<br>(Dのとき)<b>{右手|みぎて}・{左手|ひだりて}</b> {人|ひと}の {右|みぎ}・{左|ひだり}に ヒントを だす'},
+   </svg>`,c:'<b>{表示|ひょうじ}</b> 3Dと2Dを きりかえ<br><b>{左右|さゆう}</b> {人|ひと}の{右|みぎ}・{左|ひだり}に ヒントを だす<br><b>{東西南北|とうざいなんぼく}</b> {文字|もじ}を だす・けす<br>(C)<b>ヒント</b> 〇と◇の たてものに しるしを だす<br>(D)<b>{右手|みぎて}・{左手|ひだりて}</b> {人|ひと}の {右|みぎ}・{左|ひだり}に ヒントを だす'},
 ];
 let ip=0;
 function renderIntro(){
@@ -932,14 +971,14 @@ function syncCtrls(){
   pr('#modeG button',v=>v===S.mode);pr('#lvG button',v=>+v===S.level);pr('#numG button',v=>+v===S.num);pr('#sndG button',v=>(v==='on')===S.snd);
   document.getElementById('lvdesc').innerHTML=F(`レベル${S.level}：`+LVD[S.mode][S.level-1]);
   const tv=document.getElementById('tView');tv.innerHTML=F('{表示|ひょうじ} ')+S.view;tv.setAttribute('aria-pressed','true');
-  const th=document.getElementById('tHint');th.setAttribute('aria-pressed',S.hint);th.hidden=S.mode==='D';
+  const th=document.getElementById('tHint');th.setAttribute('aria-pressed',S.hint);th.hidden=S.mode==='D';th.innerHTML=S.mode==='C'&&S.level<=2?F('ヒント'):F('{左右|さゆう}');
   for(const [id,v] of [['tHR',S.hR],['tHL',S.hL]]){const e=document.getElementById(id);e.setAttribute('aria-pressed',v);e.hidden=S.mode!=='D';}
   document.getElementById('tLab').setAttribute('aria-pressed',S.labels);
 }
 function newQ(){
   clearFx();
   S.q=S.mode==='A'?genA(S.level):S.mode==='B'?genB(S.level):S.mode==='C'?genC(S.level):genD(S.level);
-  S.done=false;S.prog=[];S.tries=0;
+  S.done=false;S.prog=[];S.tries=0;S.miss=0;S.sel=null;
   S.px=S.q.x;S.py=S.q.y;S.pd=S.q.d;S.ang=S.q.d*90;S.trail=[[S.q.x,S.q.y]];
   if(me)me.visible=!(S.q.kind==='from');
   drawMap();S.mode==='A'?renderA():S.mode==='B'?renderB():S.mode==='C'?renderC():renderD();
@@ -953,7 +992,7 @@ document.getElementById('inext').onclick=()=>{if(ip<PAGES.length-1){ip++;renderI
 document.getElementById('iskip').onclick=()=>show('start');
 document.getElementById('quit').onclick=()=>{if(S.busy)return;show('start');};
 document.getElementById('tView').onclick=()=>{if(S.busy)return;S.view=S.view==='3D'?'2D':'3D';save();syncCtrls();resize();drawMap();setTrail();};
-document.getElementById('tHint').onclick=()=>{S.hint=!S.hint;save();syncCtrls();};
+document.getElementById('tHint').onclick=()=>{S.hint=!S.hint;save();syncCtrls();if(S.q&&S.mode==='C'&&S.q.kind==='from'){P.classList.toggle('hl',S.hint);drawMap();}};
 document.getElementById('tHR').onclick=()=>{S.hR=!S.hR;save();syncCtrls();drawSide();};
 document.getElementById('tHL').onclick=()=>{S.hL=!S.hL;save();syncCtrls();drawSide();};
 document.getElementById('tLab').onclick=()=>{S.labels=!S.labels;save();syncCtrls();if(labelsG)labelsG.visible=S.labels;};
