@@ -127,7 +127,7 @@ button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .tgl[hidden]{display:none}
 #tHR{border-color:#1270b8;color:#1270b8}#tHR[aria-pressed="true"]{background:#1270b8;color:#fff}
 #tHL{border-color:#d0620a;color:#d0620a}#tHL[aria-pressed="true"]{background:#d0620a;color:#fff}
-.mk{display:none;font-weight:700}.hl .mk{display:inline}
+.hl .hA{color:#1688d4}.hl .hB{color:#7b5be0}
 .cR{color:#1270b8}.cL{color:#d0620a}.nw{white-space:nowrap}
 #modeG{display:grid;grid-template-columns:1fr 1fr}
 #modeG button:nth-child(3){border-left:0}#modeG button:nth-child(n+3){border-top:2px solid var(--accent)}
@@ -300,9 +300,9 @@ function textTex(main,kana,color,w=256,h=256,size=150,bubble=false){
   g.fillText(main,w/2,(kana?h*0.86:h*0.72)-(size-fs)*0.18);
   const t=new THREE.CanvasTexture(cv);t.anisotropy=4;if(THREE.SRGBColorSpace)t.colorSpace=THREE.SRGBColorSpace;return t;
 }
-function bldTex(name,kana){
+function bldTex(name,kana,frame){
   const w=256,cv=document.createElement('canvas');cv.width=w;cv.height=w;const g=cv.getContext('2d');
-  g.fillStyle='#ffffff';g.fillRect(0,0,w,w);g.strokeStyle='#f28a46';g.lineWidth=18;g.strokeRect(9,9,w-18,w-18);
+  g.fillStyle='#ffffff';g.fillRect(0,0,w,w);g.strokeStyle=frame||'#f28a46';g.lineWidth=frame?26:18;g.strokeRect(frame?13:9,frame?13:9,frame?w-26:w-18,frame?w-26:w-18);
   const fam='"BIZ UDPGothic","Hiragino Sans","Yu Gothic",sans-serif';
   g.textAlign='center';g.fillStyle='#1d2a3a';
   let ks=40;g.font=`400 ${ks}px ${fam}`;while(g.measureText(kana).width>w-44&&ks>18){ks-=2;g.font=`400 ${ks}px ${fam}`;}
@@ -426,7 +426,7 @@ function drawMap(){
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
     const t=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.04,0.9),tileM);t.position.set(wx(x),0.0,wz(y));t.receiveShadow=true;boardG.add(t);
     const nb=q.blds&&q.blds.find(B=>B.x===x&&B.y===y);
-    if(nb){const tm=new THREE.MeshLambertMaterial({map:bldTex(nb.name,nb.kana)});
+    if(nb){const tm=new THREE.MeshLambertMaterial({map:bldTex(nb.name,nb.kana,(q.kind==='from'&&S.hint&&!S.done)?(q.from===nb?'#1688d4':q.to===nb?'#7b5be0':null):null)});
       const b=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.5,0.8),[bM,bM,tm,bM,bM,bM]);b.position.set(wx(x),0.27,wz(y));b.castShadow=true;b.receiveShadow=true;boardG.add(b);}
     else if(q.obs.has(key(x,y))){
       const b=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.55,0.72),bM);b.position.set(wx(x),0.3,wz(y));b.castShadow=true;b.receiveShadow=true;boardG.add(b);
@@ -475,11 +475,6 @@ function drawMap(){
     const hd=new THREE.Mesh(new THREE.ShapeGeometry(hs),rm);hd.rotation.x=-H;hd.position.z=-0.05;hg.add(hd);boardG.add(hg);
     if(S.done){const A=q.blds[q.ans];const ring=new THREE.Mesh(new THREE.RingGeometry(0.46,0.56,32),new THREE.MeshBasicMaterial({color:css('--ok')}));
       ring.rotation.x=-H;ring.position.set(wx(A.x),0.05,wz(A.y));boardG.add(ring);}
-  }
-  if(q.kind==='from'&&S.hint&&!S.done){const is2=S.view==='2D';
-    for(const [P0,col,sym] of [[q.from,'#1688d4','〇'],[q.to,'#7b5be0','◇']]){
-      const rg=new THREE.Mesh(new THREE.RingGeometry(0.4,0.5,32),new THREE.MeshBasicMaterial({color:col}));rg.rotation.x=-H;rg.position.set(wx(P0.x),0.56,wz(P0.y));boardG.add(rg);
-      const sp=sprite(sym,null,col,0.8);sp.position.set(wx(P0.x),is2?2:1.15,wz(P0.y)+(is2?-0.34:0));boardG.add(sp);}
   }
   if(q.land&&(q.showLand||S.done)){const L=q.land;
     const disc=new THREE.Mesh(new THREE.RingGeometry(0.3,0.42,32),new THREE.MeshBasicMaterial({color:css('--mark')}));
@@ -544,6 +539,27 @@ async function run(prog,cardSel){
 const P=document.getElementById('panel');
 const cmdHTML=(c,i,tag='span')=>`<${tag} class="cmd" data-i="${i}">${i!=null?`<span class="no">${i+1}</span>`:''}<span>${F(CMD[c].t)}</span></${tag}>`;
 
+function applyCard(c){ // 1まい分すすめる。ぶつかったらtrue
+  const q=S.q;
+  if(c==='R'){S.pd=(S.pd+1)%4;S.ang+=90;return false;}
+  if(c==='L'){S.pd=(S.pd+3)%4;S.ang-=90;return false;}
+  const nx=S.px+DX[S.pd],ny=S.py+DY[S.pd];
+  if(nx<0||ny<0||nx>=q.n||ny>=q.n||q.obs.has(key(nx,ny)))return true;
+  S.px=nx;S.py=ny;S.trail.push([nx,ny]);return false;
+}
+async function stepCard(list,i,sel){
+  if(S.busy||S.done)return;S.busy=true;
+  const q=S.q,els=document.querySelectorAll(sel);
+  resetMe();
+  for(let k=0;k<i;k++)if(applyCard(list[k]))break;
+  placeMe(true);setTrail();await sleep(150);
+  els.forEach((e,j)=>e.classList.toggle('now',j===i));
+  const bump=applyCard(list[i]);
+  if(bump)bumpMe();else{setTrail();placeMe(false);}
+  await sleep(bump?450:650);
+  els.forEach(e=>e.classList.remove('now'));
+  S.busy=false;
+}
 function bindAns(fn){
   const chk=document.getElementById('check');
   P.querySelectorAll('.ans').forEach(b=>b.onclick=()=>{if(S.busy||S.done)return;
@@ -556,6 +572,7 @@ function renderA(){
   let h='';
   if(q.lv===1)h+=`<p class="q">${DF(q.d)}${F('を{向|む}いて{立|た}っています。')}</p>`;
   h+=`<p class="q">${F(q.ask==='dir'?'カードのとおりに{動|うご}くと、さいごに どの{方角|ほうがく}を{向|む}いている？':'カードのとおりに{動|うご}くと、どこに{着|つ}く？')}</p>`;
+  h+=`<p class="sub">${F('カードを{押|お}すと、そのとおりに{人|ひと}が{動|うご}くよ')}</p>`;
   h+=`<div class="prog" id="progA">${q.prog.map((c,i)=>cmdHTML(c,i)).join('')}</div>`;
   if(q.ask==='dir'){
     const area=['n','e','s','w'];
@@ -565,6 +582,7 @@ function renderA(){
   }
   h+=`<p class="fb" id="fb" aria-live="polite"></p><div class="acts">${CHK}<button class="btn" id="replay" hidden>${F('もういちど{見|み}る')}</button><button class="btn main" id="next" hidden>${F('つぎへ')}</button></div>`;
   P.innerHTML=h;
+  P.querySelectorAll('#progA .cmd').forEach((e,i)=>{e.style.cursor='pointer';e.onclick=()=>stepCard(q.prog,i,'#progA .cmd');});
   bindAns(answerA);
   document.getElementById('replay').onclick=async()=>{if(S.busy)return;S.busy=true;resetMe();await sleep(300);await run(q.prog,'#progA .cmd');S.busy=false;};
   document.getElementById('next').onclick=nextQ;
@@ -573,7 +591,7 @@ async function answerA(b){
   if(S.busy||S.done)return;S.busy=true;S.done=true;
   const q=S.q,r=sim(q.prog,q.x,q.y,q.d,q.n);
   P.querySelectorAll('.ans').forEach(x=>x.disabled=true);b.classList.add('pick');
-  await run(q.prog,'#progA .cmd');
+  resetMe();await sleep(250);await run(q.prog,'#progA .cmd');
   const ok=q.ask==='dir'?(+b.dataset.a===r.d):q.marks.find(m=>m.l===b.dataset.a).ok;
   const rightKey=q.ask==='dir'?String(r.d):q.marks.find(m=>m.ok).l;
   P.querySelectorAll('.ans').forEach(x=>{if(x.dataset.a===rightKey)x.classList.add('right')});
@@ -587,70 +605,44 @@ async function answerA(b){
 
 function renderB(){
   const q=S.q;
-  let h=`<p class="q">${F('{旗|はた}のところまで、カードを{押|お}して{動|うご}かそう')}</p>`;
+  let h=`<p class="q">${F('{旗|はた}のところまで{行|い}くカードをならべよう')}</p>`;
   if(q.lv===1)h+=`<p class="sub">${F('いま ')}${DF(q.d)}${F(' を{向|む}いています')}</p>`;
   h+=`<div class="palette">${['F','R','L'].map(c=>cmdHTML(c,null,'button').replace('class="cmd"',`class="cmd" data-c="${c}"`)).join('')}</div>`;
   h+=`<div class="prog" id="progB"></div><p class="sub" id="cnt"></p>`;
-  h+=`<div class="acts"><button class="btn main" id="go">${F('さいしょから じっこう')}</button><button class="btn" id="undo">${F('1つもどす')}</button><button class="btn" id="clr">${F('ぜんぶけす')}</button></div>`;
+  h+=`<div class="acts"><button class="btn main" id="go">${F('じっこう')}</button><button class="btn" id="undo">${F('1つもどす')}</button><button class="btn" id="clr">${F('ぜんぶけす')}</button></div>`;
   h+=`<p class="fb" id="fb" aria-live="polite"></p><div class="acts"><button class="btn" id="next" hidden>${F('つぎへ')}</button></div>`;
   P.innerHTML=h;
-  P.querySelectorAll('.palette .cmd').forEach(b=>b.onclick=()=>stepB(b.dataset.c));
-  document.getElementById('undo').onclick=()=>{if(S.busy||S.done||!S.prog.length)return;S.miss++;S.prog.pop();drawProg(true);};
-  document.getElementById('clr').onclick=()=>{if(S.busy||S.done||!S.prog.length)return;S.miss++;S.prog=[];drawProg(true);};
+  P.querySelectorAll('.palette .cmd').forEach(b=>b.onclick=()=>{if(S.busy||S.done)return;if(S.prog.length>=q.max)return;S.prog.push(b.dataset.c);drawProg();});
+  document.getElementById('undo').onclick=()=>{if(S.busy||S.done)return;S.prog.pop();drawProg();};
+  document.getElementById('clr').onclick=()=>{if(S.busy||S.done)return;S.prog=[];drawProg();};
   document.getElementById('go').onclick=goB;
   document.getElementById('next').onclick=nextQ;
-  drawProg(true);
+  drawProg();
 }
-function applyProg(){resetMe();const q=S.q;
-  for(let i=0;i<S.prog.length;i++){const c=S.prog[i];
-    if(c==='R'){S.pd=(S.pd+1)%4;S.ang+=90;}else if(c==='L'){S.pd=(S.pd+3)%4;S.ang-=90;}
-    else{const nx=S.px+DX[S.pd],ny=S.py+DY[S.pd];
-      if(nx<0||ny<0||nx>=q.n||ny>=q.n||q.obs.has(key(nx,ny))){S.prog.length=i;break;}
-      S.px=nx;S.py=ny;S.trail.push([nx,ny]);}}
-  placeMe(true);setTrail();drawProgOnly();
-}
-async function stepB(c){
-  if(S.busy||S.done||S.prog.length>=S.q.max)return;
-  const q=S.q,fb=document.getElementById('fb');S.busy=true;
-  if(c==='R'){S.pd=(S.pd+1)%4;S.ang+=90;}
-  else if(c==='L'){S.pd=(S.pd+3)%4;S.ang-=90;}
-  else{const nx=S.px+DX[S.pd],ny=S.py+DY[S.pd];
-    if(nx<0||ny<0||nx>=q.n||ny>=q.n||q.obs.has(key(nx,ny))){
-      bumpMe();S.miss++;fb.className='fb ng';fb.innerHTML=F('ぶつかるよ。ほかの カードを えらぼう');drawProgOnly();await sleep(450);S.busy=false;return;}
-    S.px=nx;S.py=ny;S.trail.push([nx,ny]);setTrail();}
-  S.prog.push(c);fb.textContent='';drawProg(false);
-  placeMe(false);await sleep(550);
-  if(S.px===q.gx&&S.py===q.gy)finishB();
-  S.busy=false;
-}
-function finishB(){
-  const q=S.q,fb=document.getElementById('fb'),ok=S.miss===0;
-  S.done=true;S.total++;if(ok)S.score++;record(ok);fx(true);
-  fb.className='fb ok';
-  fb.innerHTML=F(`ゴール！ カード ${S.prog.length}まい(いちばん{少|すく}ないと ${q.min}まい)`);
-  document.getElementById('go').disabled=true;
-  const nb=document.getElementById('next');nb.classList.add('main');nb.hidden=false;nb.innerHTML=F('つぎへ');updScore();
-}
-function drawProgOnly(){
-  const q=S.q,nx=document.getElementById('next');
-  if(!S.done&&S.miss>=1&&nx){nx.hidden=false;nx.innerHTML=F('あきらめて つぎへ');}
-}
-function drawProg(reset){
-  if(reset&&!S.done)applyProg();
+function drawProg(){
   const q=S.q,el=document.getElementById('progB');
   el.innerHTML=S.prog.length?S.prog.map((c,i)=>cmdHTML(c,i,'button')).join(''):`<span class="empty">${F('ここにカードがならびます')}</span>`;
-  el.querySelectorAll('.cmd').forEach(b=>b.onclick=()=>{if(S.busy||S.done)return;S.miss++;S.prog.splice(+b.dataset.i,1);drawProg(true);});
-  document.getElementById('cnt').innerHTML=F(`カード ${S.prog.length} / ${q.max} まい(カードをタップすると けせます)`);
+  el.querySelectorAll('.cmd').forEach(b=>b.onclick=()=>stepCard(S.prog,+b.dataset.i,'#progB .cmd'));
+  document.getElementById('cnt').innerHTML=F(`カード ${S.prog.length} / ${q.max} まい(ならべた カードを おすと、そのとおりに うごくよ)`);
   document.getElementById('go').disabled=!S.prog.length||S.done;
-  if(!S.done){if(reset)document.getElementById('fb').textContent='';drawProgOnly();}
+  if(!S.done){document.getElementById('fb').textContent='';resetMe();}
 }
 async function goB(){
   if(S.busy||S.done||!S.prog.length)return;S.busy=true;
-  const q=S.q;resetMe();await sleep(250);
+  const q=S.q;resetMe();await sleep(250);S.tries++;
   const r=await run(S.prog,'#progB .cmd');
   const fb=document.getElementById('fb');
-  if(!r.bump&&S.px===q.gx&&S.py===q.gy)finishB();
-  else{fb.className='fb ng';fb.innerHTML=F('まだ {旗|はた}に {着|つ}いていないよ。カードを つづけよう');}
+  if(!r.bump&&S.px===q.gx&&S.py===q.gy){
+    S.done=true;S.total++;if(S.tries===1)S.score++;record(S.tries===1);fx(true);
+    fb.className='fb ok';
+    fb.innerHTML=F(`ゴール！ カード ${S.prog.length}まい(いちばん{少|すく}ないと ${q.min}まい)`);
+    document.getElementById('go').disabled=true;
+    const nb=document.getElementById('next');nb.classList.add('main');nb.hidden=false;nb.innerHTML=F('つぎへ');
+    updScore();
+  }else{
+    fx(false);record(false);const nx=document.getElementById('next');nx.hidden=false;nx.innerHTML=F('あきらめて つぎへ');fb.className='fb ng';
+    fb.innerHTML=r.bump?F(`${r.at+1}まいめで ぶつかったよ。なおしてみよう`):F('{旗|はた}に{着|つ}かなかったよ。なおしてみよう');
+  }
   S.busy=false;
 }
 
@@ -691,7 +683,7 @@ function renderC(){
   let h='';
   if(q.kind==='from'){
     const A=F(`{${q.from.name}|${q.from.kana}}`),B=F(`{${q.to.name}|${q.to.kana}}`);
-    h+=`<p class="q"><span class="mk" style="color:#1688d4">〇</span>${A}${F('から{見|み}て、')}<span class="mk" style="color:#7b5be0">◇</span>${B}${F('は どの{方角|ほうがく}にありますか？')}</p>`;
+    h+=`<p class="q"><span class="hA">${A}</span>${F('から{見|み}て、')}<span class="hB">${B}</span>${F('は どの{方角|ほうがく}にありますか？')}</p>`;
     if(q.choices)h+=`<div class="choices">${q.choices.map(i=>`<button class="ans" data-a="${i}">${D8F(i)}</button>`).join('')}</div>`;
     else h+=`<div class="cross">${[0,2,4,6].map(i=>`<button class="ans" style="grid-area:${D8AREA[i]}" data-a="${i}">${D8F(i)}</button>`).join('')}<div class="c">${A}</div></div>`;
   }else{
@@ -941,7 +933,7 @@ const PAGES=[
    <rect x="218" y="150" width="96" height="34" rx="17" fill="#fff" stroke="var(--accent)" stroke-width="2.5"/>${TX(266,172,'左右',15,'var(--accent)')}
    <rect x="326" y="150" width="124" height="34" rx="17" fill="var(--accent)"/>${TX(388,172,'東西南北',15,'#fff')}
    ${AR(158,236,158,190,'var(--muted)',3)}${AR(266,236,266,190,'var(--muted)',3)}${AR(388,236,388,190,'var(--muted)',3)}
-   </svg>`,c:'<b>{表示|ひょうじ}</b> 3Dと2Dを きりかえ<br><b>{左右|さゆう}</b> {人|ひと}の{右|みぎ}・{左|ひだり}に ヒントを だす<br><b>{東西南北|とうざいなんぼく}</b> {文字|もじ}を だす・けす<br>(C)<b>ヒント</b> 〇と◇の たてものに しるしを だす<br>(D)<b>{右手|みぎて}・{左手|ひだりて}</b> {人|ひと}の {右|みぎ}・{左|ひだり}に ヒントを だす'},
+   </svg>`,c:'<b>{表示|ひょうじ}</b> 3Dと2Dを きりかえ<br><b>{左右|さゆう}</b> {人|ひと}の{右|みぎ}・{左|ひだり}に ヒントを だす<br><b>{東西南北|とうざいなんぼく}</b> {文字|もじ}を だす・けす<br>(C)<b>ヒント</b> ふたつの たてものの わくの いろが かわる<br>(D)<b>{右手|みぎて}・{左手|ひだりて}</b> {人|ひと}の {右|みぎ}・{左|ひだり}に ヒントを だす'},
 ];
 let ip=0;
 function renderIntro(){
