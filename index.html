@@ -744,9 +744,24 @@ function genD(lv){
       if(k===(dd+1)%4)Rs.add(kk);else if(k===(dd+3)%4)Ls.add(kk);else bad.add(kk);}});
     const Ronly=[...Rs].filter(k=>!Ls.has(k)&&!bad.has(k)),Lonly=[...Ls].filter(k=>!Rs.has(k)&&!bad.has(k));
     const far=[];for(let yy=0;yy<n;yy++)for(let xx=0;xx<n;xx++){const kk=key(xx,yy);if(!onR.has(kk)&&!adj.has(kk))far.push(kk);}
-    const side=pick(['R','L']),A=side==='R'?Ronly:Lonly,O=side==='R'?Lonly:Ronly,ko=3;
-    if(!A.length||O.length<ko)continue;
-    const picks=[[pick(A),side]].concat(shuffle(O.slice()).slice(0,ko).map(k=>[k,side==='R'?'L':'R']));
+    const side=pick(['R','L']),A=side==='R'?Ronly:Lonly,O=side==='R'?Lonly:Ronly;
+    if(!A.length)continue;
+    // 遠くて、どう見ても答えにならない場所: スタートの後ろ / ゴールの先 / 反対側の遠く
+    const dEnd=dirAt[dirAt.length-1],pool=[];
+    for(const kk of far){const [fx,fy]=kk.split(',').map(Number);let kind=null;
+      if((fx-sx)*DX[sd]+(fy-sy)*DY[sd]<0)kind='back';
+      else if((fx-cells[cells.length-1][0])*DX[dEnd]+(fy-cells[cells.length-1][1])*DY[dEnd]>0)kind='ahead';
+      else{let bi=0,bd=99;cells.forEach((c,i)=>{const dd=Math.abs(c[0]-fx)+Math.abs(c[1]-fy);if(dd<bd){bd=dd;bi=i;}});
+        let dd=dirAt[bi];if(dd==null)dd=dirAt[bi-1];
+        const rk=(dd+1)%4,sgn=(fx-cells[bi][0])*DX[rk]+(fy-cells[bi][1])*DY[rk];
+        if((side==='R'&&sgn<0)||(side==='L'&&sgn>0))kind='opp';}
+      if(kind)pool.push([kk,kind]);}
+    const nO=lv===1?1:lv===2?pick([1,2]):2,nF=3-nO;
+    if(O.length<nO||pool.length<nF)continue;
+    const fp=[],used={};
+    for(const it of shuffle(pool.slice())){if(fp.length>=nF)break;if(used[it[1]]&&fp.length<nF&&pool.some(q=>!used[q[1]]))continue;used[it[1]]=1;fp.push(it);}
+    while(fp.length<nF){const it=pick(pool);if(!fp.includes(it))fp.push(it);}
+    const picks=[[pick(A),side]].concat(shuffle(O.slice()).slice(0,nO).map(k=>[k,side==='R'?'L':'R']),fp.map(([k,kd])=>[k,'far']));
     const names=shuffle(LANDS.slice()).slice(0,4);
     const blds=picks.map(([k,w],i)=>{const [bx,by]=k.split(',').map(Number);return{x:bx,y:by,name:names[i][0],kana:names[i][1],where:w,ok:i===0};});
     shuffle(blds);
