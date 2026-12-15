@@ -754,14 +754,15 @@ function genD(lv){
       else{let bi=0,bd=99;cells.forEach((c,i)=>{const dd=Math.abs(c[0]-fx)+Math.abs(c[1]-fy);if(dd<bd){bd=dd;bi=i;}});
         let dd=dirAt[bi];if(dd==null)dd=dirAt[bi-1];
         const rk=(dd+1)%4,sgn=(fx-cells[bi][0])*DX[rk]+(fy-cells[bi][1])*DY[rk];
-        if((side==='R'&&sgn<0)||(side==='L'&&sgn>0))kind='opp';}
+        if((side==='R'&&sgn<0)||(side==='L'&&sgn>0))kind='opp';else if(sgn!==0)kind='same';}
       if(kind)pool.push([kk,kind]);}
-    const nO=lv===1?1:lv===2?pick([1,2]):2,nF=3-nO;
-    if(O.length<nO||pool.length<nF)continue;
-    const fp=[],used={};
-    for(const it of shuffle(pool.slice())){if(fp.length>=nF)break;if(used[it[1]]&&fp.length<nF&&pool.some(q=>!used[q[1]]))continue;used[it[1]]=1;fp.push(it);}
-    while(fp.length<nF){const it=pick(pool);if(!fp.includes(it))fp.push(it);}
-    const picks=[[pick(A),side]].concat(shuffle(O.slice()).slice(0,nO).map(k=>[k,side==='R'?'L':'R']),fp.map(([k,kd])=>[k,'far']));
+    const nO=lv===3?2:1,nS=lv===1?0:1,nX=3-nO-nS;
+    const same=pool.filter(q=>q[1]==='same'),oth=pool.filter(q=>q[1]!=='same');
+    if(O.length<nO||same.length<nS||oth.length<nX)continue;
+    const xp=[],used={};
+    for(const it of shuffle(oth.slice())){if(xp.length>=nX)break;if(used[it[1]]&&oth.some(q=>!used[q[1]]))continue;used[it[1]]=1;xp.push(it);}
+    while(xp.length<nX){const it=pick(oth);if(!xp.includes(it))xp.push(it);}
+    const picks=[[pick(A),side]].concat(shuffle(O.slice()).slice(0,nO).map(k=>[k,side==='R'?'L':'R']),shuffle(same.slice()).slice(0,nS).map(([k])=>[k,'same']),xp.map(([k])=>[k,'far']));
     const names=shuffle(LANDS.slice()).slice(0,4);
     const blds=picks.map(([k,w],i)=>{const [bx,by]=k.split(',').map(Number);return{x:bx,y:by,name:names[i][0],kana:names[i][1],where:w,ok:i===0};});
     shuffle(blds);
@@ -772,7 +773,7 @@ const SIDE={R:'{右|みぎ}がわ',L:'{左|ひだり}がわ'};
 function renderD(){
   const q=S.q;
   let h=`<p class="q">${F('{人|ひと}が {線|せん}の とおりに {歩|ある}きます。')}</p>`;
-  h+=`<p class="q">${F('{歩|ある}いているとき、')}<span class="nw"><b class="${q.side==='R'?'cR':'cL'}">${F(SIDE[q.side])}</b>${F('に')}</span> ${F('あったのは どれ？')}</p>`;
+  h+=`<p class="q">${F('{歩|ある}いているとき、')}<span class="nw">${F('{道|みち}の すぐ ')}<b class="${q.side==='R'?'cR':'cL'}">${F(q.side==='R'?'{右|みぎ}':'{左|ひだり}')}</b>${F('に')}</span> ${F('あったのは どれ？')}</p>`;
   h+=`<div class="choices">${q.blds.map((b,i)=>`<button class="ans" data-a="${i}">${F(`{${b.name}|${b.kana}}`)}</button>`).join('')}</div>`;
   h+=`<p class="fb" id="fb" aria-live="polite"></p><p class="why" id="why"></p><div class="acts">${CHK}<button class="btn" id="walk">${F('{歩|ある}いてみる')}</button><button class="btn main" id="next" hidden>${F('つぎへ')}</button></div>`;
   P.innerHTML=h;
@@ -789,8 +790,9 @@ async function answerD(b){
   const fb=document.getElementById('fb');fb.className='fb '+(ok?'ok':'ng');
   const nm=B=>F(`{${B.name}|${B.kana}}`);
   fb.innerHTML=ok?F('せいかい！'):F('こたえは ')+nm(A)+F(' でした');
-  let why=nm(A)+F('は ')+F(SIDE[q.side])+F(' でした。');
-  if(!ok)why+=`<br>${nm(pk)}${F('は ')}${pk.where==='far'?F('{線|せん}から はなれています。'):F(SIDE[pk.where])+F(' です。')}`;
+  const SD=q.side==='R'?'{右|みぎ}':'{左|ひだり}';
+  let why=nm(A)+F('は {道|みち}の すぐ '+SD+' でした。');
+  if(!ok)why+=`<br>${nm(pk)}${F('は ')}${pk.where==='far'?F('{道|みち}の すぐ そばでは ありません。'):pk.where==='same'?F(SIDE[q.side]+'ですが、{道|みち}から はなれています。'):F('{道|みち}の すぐ '+(pk.where==='R'?'{右|みぎ}':'{左|ひだり}')+' です。')}`;
   document.getElementById('why').innerHTML=why;
   document.getElementById('next').hidden=false;
   document.getElementById('walk').innerHTML=F('もういちど {歩|ある}く');
@@ -937,8 +939,8 @@ const PAGES=[
    ${TX(14,270,'D 道順',18,'var(--accent)',700,'start')}
    <path d="M160 296 L160 258 L270 258" fill="none" stroke="#7b5be0" stroke-width="6" stroke-linejoin="round"/><path d="M270 248 L290 258 L270 268Z" fill="#7b5be0"/>
    <rect x="196" y="270" width="36" height="36" rx="5" fill="#fff1d6" stroke="#f28a46" stroke-width="4"/>${TX(214,295,'銀',16)}
-   ${TX(320,264,'右がわに',16,'#1270b8',700,'start')}${TX(320,288,'あったのは どれ？',16,INK,700,'start')}
-   </svg>`,c:'<b>A</b> カードの とおりに{動|うご}くと？<br><b>B</b> {旗|はた}に{着|つ}く カードを ならべる<br><b>C</b> 「〇〇から{見|み}て △△は どの{方角|ほうがく}？」<br><b>D</b> {線|せん}の とおりに {歩|ある}くと、{右|みぎ}がわ・{左|ひだり}がわに あったのは？'},
+   ${TX(320,264,'道の すぐ右に',16,'#1270b8',700,'start')}${TX(320,288,'あったのは どれ？',16,INK,700,'start')}
+   </svg>`,c:'<b>A</b> カードの とおりに{動|うご}くと？<br><b>B</b> {旗|はた}に{着|つ}く カードを ならべる<br><b>C</b> 「〇〇から{見|み}て △△は どの{方角|ほうがく}？」<br><b>D</b> {線|せん}の とおりに {歩|ある}くと、{道|みち}の すぐ{右|みぎ}・すぐ{左|ひだり}に あったのは？'},
  {t:'{地図|ちず}の{下|した}の ボタン',svg:`<svg class="fig" viewBox="0 0 560 250" role="img" aria-label="地図の下のボタン">
    <rect x="120" y="14" width="320" height="120" rx="10" fill="#e3f4ff"/>
    ${person(280,76,0,1.05)}
